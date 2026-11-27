@@ -50,6 +50,14 @@ RUTAS = [
     ("POST", r"/pedidos/resumen", lambda s, t, r, q, b: (_u(s, t, "cliente"), s.pedidos.resumen(b.get("items")))[1]),
     ("POST", r"/pedidos", lambda s, t, r, q, b: s.pedidos.confirmar(_u(s, t, "cliente"), b.get("items"), b.get("direccion"))),
     ("GET", r"/pedidos", lambda s, t, r, q, b: s.pedidos.mis_pedidos(_u(s, t, "cliente"))),
+    # --- HU-12, HU-13: modificar / cancelar pedido (cliente, dentro de 10 min) ---
+    ("PUT", r"/pedidos/(?P<codigo>[^/]+)", lambda s, t, r, q, b: s.pedidos.modificar(
+        _u(s, t, "cliente"), r["codigo"], b.get("items"), b.get("direccion"))),
+    ("DELETE", r"/pedidos/(?P<codigo>[^/]+)", lambda s, t, r, q, b: s.pedidos.cancelar(
+        _u(s, t, "cliente"), r["codigo"])),
+    # --- HU-15: informe de facturación diaria (administrador) ---
+    ("GET", r"/admin/facturacion", lambda s, t, r, q, b: (_u(s, t, "administrador"),
+        s.informes.facturacion_diaria(q.get("fecha")))[1]),
     # --- HU-14: personal ---
     ("GET", r"/personal/pedidos", lambda s, t, r, q, b: (_u(s, t, "personal"), s.pedidos.pedidos_entrantes())[1]),
     ("PUT", r"/personal/pedidos/(?P<codigo>[^/]+)/estado", lambda s, t, r, q, b: (_u(s, t, "personal"),

@@ -93,6 +93,54 @@ class ServicioPedidos:
         propios = [p for p in self.a.pedidos.values() if p.cliente == usuario.login]
         return [p.to_dict(ahora) for p in sorted(propios, key=lambda x: x.fecha_hora, reverse=True)]
 
+    # ---- reglas comunes de HU-12 / HU-13: pedido propio, en "Recibido" y dentro del plazo ----
+    def _pedido_propio_en_plazo(self, usuario, codigo, accion):
+        p = self.a.pedidos.get(codigo)
+        if p is None or p.cliente != usuario.login:
+            raise ErrorNegocio("El pedido no existe", 404)
+        ahora = self.reloj.ahora()
+        if p.estado == C.CANCELADO:
+            raise ErrorNegocio("El pedido ya está cancelado", 409)
+        if p.estado != C.RECIBIDO:
+            raise ErrorNegocio(f"El pedido ya está '{p.estado}' y no puede {accion}se", 409)
+        if p.tiempo_restante(ahora) <= 0:
+            raise ErrorNegocio(f"Ha pasado el plazo de {C.MINUTOS_MODIFICACION} minutos: "
+                               f"el pedido ya no puede {accion}se", 409)
+        return p, ahora
+
+    # HU-12 Modificación del pedido (dentro de los 10 minutos desde la confirmación)
+    def modificar(self, usuario, codigo, items=None, direccion=None) -> dict:
+        if items is None and direccion is None:
+            raise ErrorNegocio("Indique 'items' y/o 'direccion' para modificar el pedido")
+        p, ahora = self._pedido_propio_en_plazo(usuario, codigo, "modificar")
+        # validar todo antes de tocar el pedido (operación atómica)
+        lineas = self._lineas(items) if items is not None else p.lineas
+        nueva_dir = (texto_obligatorio(direccion, "dirección de entrega")
+                     if direccion is not None else p.direccion)
+        nuevo_total = self._total(lineas)
+        cambios = {}
+        if nueva_dir != p.direccion:
+            cambios["direccion"] = {"antes": p.direccion, "despues": nueva_dir}
+        antes_l, despues_l = [l.to_dict() for l in p.lineas], [l.to_dict() for l in lineas]
+        if antes_l != despues_l:
+            cambios["lineas"] = {"antes": antes_l, "despues": despues_l}
+            cambios["total"] = {"antes": float(p.total), "despues": float(nuevo_total)}
+        if cambios:
+            p.lineas, p.direccion, p.total = lineas, nueva_dir, nuevo_total
+            self.log.registrar("PEDIDO_MODIFICADO", "pedido", codigo, {"cambios": cambios},
+                               actor=usuario.login)
+        return p.to_dict(ahora)
+
+    # HU-13 Cancelación del pedido (dentro de los 10 minutos); se conserva en el histórico
+    def cancelar(self, usuario, codigo) -> dict:
+        p, ahora = self._pedido_propio_en_plazo(usuario, codigo, "cancelar")
+        anterior = p.estado
+        p.estado, p.fecha_estado = C.CANCELADO, ahora
+        self.log.registrar("PEDIDO_CANCELADO", "pedido", codigo,
+                           {"estado_anterior": anterior, "total": float(p.total)},
+                           actor=usuario.login)
+        return p.to_dict(ahora)
+
     # EQ Pedidos Entrantes (HU-14)
     def pedidos_entrantes(self) -> list:
         activos = [p for p in self.a.pedidos.values()

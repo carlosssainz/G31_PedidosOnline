@@ -21,7 +21,6 @@ h1,h2,h3{line-height:1.2}
 h1{font-size:1.7rem;margin:0}
 h3{margin:.2rem 0 .5rem;font-size:1.05rem}
 .top{display:flex;justify-content:space-between;align-items:baseline;border-bottom:3px solid var(--acc);padding-bottom:8px;margin-bottom:12px;gap:12px}
-.tag{font-weight:700;color:var(--prim);border:1px solid var(--prim);padding:0 8px;font-size:.85rem}
 nav{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .btn,button{font:inherit;color:var(--fg);background:transparent;border:1px solid var(--line);padding:6px 12px;cursor:pointer;text-decoration:none;display:inline-block}
 .prim{background:var(--prim);color:var(--prim-fg);border-color:var(--prim);font-weight:600}
@@ -44,7 +43,6 @@ tr.cat td{background:var(--head);font-weight:600}
 .msg.ok{background:var(--ok-bg);color:var(--ok);border-color:var(--ok)}
 .msg.err{background:var(--err-bg);color:var(--err);border-color:var(--err)}
 .msg.warn{background:var(--warn-bg);border-color:var(--acc)}
-.nota{background:var(--note);color:var(--note-fg);padding:6px 10px;border:1px solid var(--line);font-size:.85rem;margin:24px 0 8px}
 .caja{border:1px solid var(--line);padding:12px 14px;margin:10px 0}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
 .cols .caja{margin:0}
@@ -164,13 +162,12 @@ function nav(){
 }
 const refreshNav = () => { const n = $("nav"); if (n) n.innerHTML = nav(); };
 
-function pantalla(id, titulo, cuerpo, nota, conNav = true){
+function pantalla(titulo, cuerpo, conNav = true){
   return `<section>
-    <div class="top"><h1>${esc(titulo)}</h1><span class="tag" title="Pantalla del esquema">${id}</span></div>
+    <div class="top"><h1>${esc(titulo)}</h1></div>
     ${conNav ? `<nav>${nav()}</nav>` : ""}
     <div id="estado"></div>
     ${cuerpo}
-    ${nota ? `<p class="nota">${esc(nota)}</p>` : ""}
   </section>`;
 }
 function msg(t, k = "ok"){
@@ -212,8 +209,9 @@ const RUTAS = {
   resumen:       {roles: ["cliente"],              v: vResumen},
   pedidos:       {roles: ["cliente"],              v: vPedidos},
   personal:      {roles: ["personal"],             v: vPersonal},
-  modificar:     {roles: ["cliente"],              v: () => vCiclo2("P16", "Modificar / cancelar pedido", "HU-12 y HU-13") },
-  facturacion:   {roles: ["administrador"],        v: () => vCiclo2("P17", "Facturación diaria (Administrador)", "HU-15") },
+  modificar:     {roles: ["cliente"],              v: vModificar},
+  cancelar:      {roles: ["cliente"],              v: vCancelar},
+  facturacion:   {roles: ["administrador"],        v: vFacturacion},
   salir:         {v: () => { logoutLocal(); go(""); }}
 };
 
@@ -230,7 +228,7 @@ async function route(){
     return;
   }
   try { await r.v(args, new URLSearchParams(query)); }
-  catch (e) { pinta(pantalla("", "No se pudo cargar la pantalla", `<p class="msg err">${esc(e.message)}</p>`)); }
+  catch (e) { pinta(pantalla("No se pudo cargar la pantalla", `<p class="msg err">${esc(e.message)}</p>`)); }
   pintaPie();
   window.scrollTo(0, 0);
 }
@@ -242,16 +240,15 @@ function vInicio(){
   const botones = r
     ? `<a class="btn prim" href="#/${homeDe(r)}">Ir a mi panel</a>`: ``;
     
-  pinta(pantalla("P1", "Sabor del Himalaya - Inicio", `
+  pinta(pantalla("Sabor del Himalaya - Inicio", `
     <div class="hero"><h2>Cocina nepalí a domicilio</h2>
       <p class="suave">Consulte la carta, el menú del día y haga su pedido desde casa.</p></div>
-    <div class="acciones">${botones}</div>`,
-    "Pantalla pública. Acceso a P6 (carta), P7 (menú), P5 (login) y P2 (registro)."));
+    <div class="acciones">${botones}</div>`));
 }
 
 /* ------------------------------------------------------------------ P2 / P3 / P4 cuentas */
 function vRegistro(){
-  pinta(pantalla("P2", "Registro de nuevo cliente", `
+  pinta(pantalla("Registro de nuevo cliente", `
     <form id="f" novalidate>
       <div class="campos">
         <div><label for="nombre">Nombre completo</label><input id="nombre" name="nombre" autocomplete="name"></div>
@@ -262,7 +259,7 @@ function vRegistro(){
       </div>
       <div class="acciones"><button class="prim" type="submit">Registrarme</button>
         <button type="button" id="cancel">Cancelar</button></div>
-    </form>`, "HU-01. Al confirmar se va a P3 y se envía el correo con el enlace de activación.", false));
+    </form>`, false));
   $("#cancel").onclick = () => go("");
   $("#f").onsubmit = async e => {
     e.preventDefault();
@@ -276,14 +273,13 @@ function vRegistro(){
 }
 
 function vRegistroOk(){
-  pinta(pantalla("P3", "Registro realizado", `
+  pinta(pantalla("Registro realizado", `
     <div class="caja"><h3>¡Cuenta creada correctamente!</h3>
       <p>Te hemos enviado un correo ${S.reg ? `a <b>${esc(S.reg.correo)}</b> ` : ""}con un enlace de activación.</p>
       <p>Estado de la cuenta: ${esc(S.reg?.estado || "Pendiente")} de activación</p></div>
     <p class="suave">Versión de pruebas: el correo no se envía de verdad; el enlace queda en la bandeja simulada del servidor.
       Con el token puede activar la cuenta en <a href="#/activar">esta pantalla</a>.</p>
-    <div class="acciones"><a class="btn prim" href="#/login">Ir a iniciar sesión</a></div>`,
-    "HU-01. Pantalla de confirmación. Siguiente: correo electrónico -> P4.", false));
+    <div class="acciones"><a class="btn prim" href="#/login">Ir a iniciar sesión</a></div>`, false));
 }
 
 async function vActivar(args, q){
@@ -301,13 +297,13 @@ async function vActivar(args, q){
       <form id="f" class="fila"><div><label for="t">Token</label><input id="t" size="40"></div>
       <button class="prim" type="submit">Activar cuenta</button></form></div>`;
   }
-  pinta(pantalla("P4", "Activación de cuenta", cuerpo, "HU-02. Se llega desde el enlace del correo (#/activar?token=XXXX). Redirige a P5.", false));
+  pinta(pantalla("Activación de cuenta", cuerpo, false));
   if (!token) $("#f").onsubmit = e => { e.preventDefault(); const t = $("#t").value.trim(); if (t) location.hash = "#/activar?token=" + encodeURIComponent(t); };
 }
 
 /* ------------------------------------------------------------------ P5 Login */
 function vLogin(){
-  pinta(pantalla("P5", "Iniciar sesión", `
+  pinta(pantalla("Iniciar sesión", `
     <form id="f" novalidate style="max-width:360px">
       <div class="campos" style="grid-template-columns:1fr">
         <div><label for="login">Nombre de usuario (login)</label><input id="login" name="login" autocomplete="username"></div>
@@ -315,8 +311,7 @@ function vLogin(){
       </div>
       <div class="acciones"><button class="prim" type="submit">Entrar</button><button type="button" id="cancel">Cancelar</button></div>
     </form>
-    <p class="suave">Cuentas de prueba: admin / chef / personal (contraseñas en el README del backend).</p>`,
-    "HU-03. Según rol: cliente->P6/P12, chef->P11, administrador->P8, personal->P15.", false));
+    <p class="suave">Cuentas de prueba: admin / chef / personal (contraseñas en el README del backend).</p>`, false));
   $("#cancel").onclick = () => go("");
   $("#f").onsubmit = async e => {
     e.preventDefault();
@@ -333,12 +328,11 @@ function vLogin(){
 /* ------------------------------------------------------------------ P6 Carta */
 async function vCarta(){
   let cat = "";
-  pinta(pantalla("P6", "Carta de platos y bebidas", `
+  pinta(pantalla("Carta de platos y bebidas", `
     <div class="chips" id="chips"></div>
     <div class="tabla-wrap"><table><thead><tr><th>Plato</th><th>Descripción</th><th class="num">Precio</th>${rol() === "cliente" ? "<th></th>" : ""}</tr></thead>
       <tbody id="filas"><tr><td colspan="4" class="suave">Cargando…</td></tr></tbody></table></div>
-    ${!rol() ? '<p class="suave">Para hacer un pedido, <a href="#/login">inicie sesión</a> o <a href="#/registro">regístrese</a>.</p>' : ""}`,
-    "HU-04. Solo platos de la carta activos. Visible para visitantes y clientes."));
+    ${!rol() ? '<p class="suave">Para hacer un pedido, <a href="#/login">inicie sesión</a> o <a href="#/registro">regístrese</a>.</p>' : ""}`));
   const pintaChips = () => {
     $("#chips").innerHTML = [["", "Todas"], ...CATS].map(([k, t]) =>
       `<button type="button" data-cat="${k}" aria-pressed="${k === cat}">${t}</button>`).join("");
@@ -367,11 +361,10 @@ async function vCarta(){
 /* ------------------------------------------------------------------ P7 Menú diario */
 function vMenu(){
   const cliente = rol() === "cliente";
-  pinta(pantalla("P7", "Menú diario", `
+  pinta(pantalla("Menú diario", `
     <div class="fila"><div><label for="fecha">Fecha</label><input type="date" id="fecha" value="${S.menuFecha || hoy()}"></div>
       <button class="prim" id="ok" type="button">Consultar</button></div>
-    <div id="menu"></div>`,
-    "HU-05. Desde aquí el cliente puede ir a P12 para pedirlo."));
+    <div id="menu"></div>`));
   const cargar = async () => {
     const fecha = $("#fecha").value; S.menuFecha = fecha;
     const cont = $("#menu"); msg("");
@@ -413,7 +406,7 @@ const itemsApi = () => S.cart.map(x => x.tipo === "plato"
 
 function vPedido(){
   const vacio = !S.cart.length;
-  pinta(pantalla("P12", "Nuevo pedido - seleccionar productos", vacio
+  pinta(pantalla("Nuevo pedido - seleccionar productos", vacio
     ? `<p class="msg warn">El pedido está vacío. Añada productos desde la carta o el menú del día.</p>
        <div class="acciones"><a class="btn prim" href="#/carta">Ir a la carta</a><a class="btn" href="#/menu">Ver menú del día</a></div>`
     : `<div class="tabla-wrap"><table><thead><tr><th>Producto</th><th>Opciones</th><th class="num">Precio</th><th>Cantidad</th><th>Quitar</th></tr></thead><tbody>
@@ -424,8 +417,7 @@ function vPedido(){
         <td><button type="button" data-q="${i}" aria-label="Quitar">x</button></td></tr>`).join("")}
       </tbody></table></div>
       <p class="total">Total provisional: <span id="tot">${eur(totalCarrito())}</span></p>
-      <div class="acciones"><a class="btn prim" href="#/resumen">Ver resumen del pedido</a><a class="btn" href="#/carta">Seguir en la carta</a></div>`,
-    "HU-10. Selección de elementos de la carta (P6) y del menú (P7). Siguiente: P13."));
+      <div class="acciones"><a class="btn prim" href="#/resumen">Ver resumen del pedido</a><a class="btn" href="#/carta">Seguir en la carta</a></div>`));
   $$("input[data-i]").forEach(inp => inp.onchange = () => {
     S.cart[+inp.dataset.i].cantidad = Math.max(1, parseInt(inp.value) || 1);
     inp.value = S.cart[+inp.dataset.i].cantidad; saveCart(); $("#tot").textContent = eur(totalCarrito());
@@ -439,12 +431,11 @@ async function vResumen(){
   let res;
   try { res = await api("POST", "/pedidos/resumen", {items: itemsApi()}); }
   catch (e) {
-    return pinta(pantalla("P13", "Resumen y confirmación del pedido",
-      `<p class="msg err">${esc(e.message)}</p><div class="acciones"><a class="btn prim" href="#/pedido">Volver</a></div>`,
-      "HU-10. Revise el pedido: algún producto puede haber dejado de estar disponible."));
+    return pinta(pantalla("Resumen y confirmación del pedido",
+      `<p class="msg err">${esc(e.message)}</p><div class="acciones"><a class="btn prim" href="#/pedido">Volver</a></div>`));
   }
   const detalle = l => l.tipo === "menu" ? Object.values(l.opciones).join(" / ") : "-";
-  pinta(pantalla("P13", "Resumen y confirmación del pedido", `
+  pinta(pantalla("Resumen y confirmación del pedido", `
     <div class="fila"><div><label for="dir">Dirección de entrega</label><input id="dir" size="40" value="${esc(S.user?.direccion || "")}"></div></div>
     <div class="tabla-wrap"><table><thead><tr><th>Producto</th><th>Detalle</th><th class="num">Cant.</th><th class="num">P. unit.</th><th class="num">Subtotal</th></tr></thead><tbody>
       ${res.lineas.map(l => `<tr><td>${esc(l.descripcion)}</td><td>${esc(detalle(l))}</td><td class="num">${l.cantidad}</td>
@@ -452,8 +443,7 @@ async function vResumen(){
     </tbody></table></div>
     <p class="total" style="text-align:right">TOTAL: ${eur(res.importe_total)}</p>
     <div class="acciones"><button class="prim" id="conf" type="button">Confirmar pedido</button><a class="btn" href="#/pedido">Volver</a></div>
-    <p class="suave">Tras confirmar: estado «Recibido» y 10 minutos para modificar o cancelar.</p>`,
-    "HU-10. Confirmar -> pedido con código único; lleva a P14."));
+    <p class="suave">Tras confirmar: estado «Recibido» y 10 minutos para modificar o cancelar.</p>`));
   $("#conf").onclick = async () => {
     $("#conf").disabled = true;
     try {
@@ -467,8 +457,7 @@ async function vResumen(){
 
 /* ------------------------------------------------------------------ P14 Mis pedidos */
 async function vPedidos(){
-  pinta(pantalla("P14", "Mis pedidos", `<div id="tabla" class="tabla-wrap"></div>`,
-    "HU-11 (C1). Modificar -> P16 y Cancelar son HU-12/13 (Ciclo 2); pasados 10 min se deshabilitan."));
+  pinta(pantalla("Mis pedidos", `<div id="tabla" class="tabla-wrap"></div>`));
   let datos = [], t0 = Date.now();
   const quedan = p => Math.max(0, p.tiempo_restante_segundos - Math.floor((Date.now() - t0) / 1000));
   const pintar = () => {
@@ -476,7 +465,7 @@ async function vPedidos(){
       ${datos.map(p => { const q = p.estado === "Recibido" ? quedan(p) : 0; return `<tr><td>${esc(p.codigo)}</td><td>${fechaCorta(p.fecha_hora)}</td>
         <td>${p.lineas.map(l => esc(`${l.descripcion} x${l.cantidad}`)).join(", ")}</td><td class="num">${eur(p.total)}</td>
         <td>${esc(p.estado)}</td><td>${q > 0 ? `<span data-seg="${q}">${mmss(q)}</span>` : "-"}</td>
-        <td>${q > 0 ? `<button disabled title="Disponible en el Ciclo 2">Modif</button> <button disabled title="Disponible en el Ciclo 2">Canc</button>` : "-"}</td></tr>`; }).join("")}
+        <td>${q > 0 ? `<a class="btn" href="#/modificar/${esc(p.codigo)}">Modificar</a> <a class="btn" href="#/cancelar/${esc(p.codigo)}">Cancelar</a>` : "-"}</td></tr>`; }).join("")}
       </tbody></table>` : `<p class="suave">Todavía no ha hecho ningún pedido. <a href="#/carta">Ir a la carta</a></p>`;
   };
   const cargar = async () => {
@@ -497,8 +486,7 @@ async function vPedidos(){
 
 /* ------------------------------------------------------------------ P15 Pedidos entrantes */
 async function vPersonal(){
-  pinta(pantalla("P15", "Pedidos entrantes (Personal)", `<div id="tabla" class="tabla-wrap"></div>`,
-    "HU-14. No se pueden actualizar pedidos cancelados. El cliente lo ve de inmediato en P14."));
+  pinta(pantalla("Pedidos entrantes (Personal)", `<div id="tabla" class="tabla-wrap"></div>`));
   const cargar = async () => {
     try {
       const d = await api("GET", "/personal/pedidos");
@@ -522,7 +510,7 @@ async function vPersonal(){
 async function vAdmin(){
   const admin = rol() === "administrador";
   const platos = await api("GET", "/almacen/platos");
-  pinta(pantalla("P8", admin ? "Gestión de la carta (Administrador)" : "Almacén de platos (Chef)", `
+  pinta(pantalla(admin ? "Gestión de la carta (Administrador)" : "Almacén de platos (Chef)", `
     <div class="acciones"><a class="btn prim" href="#/plato/nuevo">+ Nuevo plato/bebida</a></div>
     <div class="tabla-wrap"><table><thead><tr><th>Código</th><th>Nombre</th><th>Categoría</th><th class="num">Precio</th><th>Estado</th><th>En carta</th>${admin ? "<th>Acciones</th>" : ""}</tr></thead><tbody>
     ${platos.map(p => `<tr><td>${esc(p.codigo)}</td><td>${esc(p.nombre)}</td><td>${esc(NOMBRE_CAT[p.categoria] || p.categoria)}</td>
@@ -530,9 +518,7 @@ async function vAdmin(){
       ${admin ? `<td><a class="btn" href="#/plato/${esc(p.codigo)}">Editar</a>
         ${p.estado === "Activo" ? `<a class="btn" href="#/baja/${esc(p.codigo)}">Baja</a>
           <button type="button" data-carta="${esc(p.codigo)}" data-en="${p.en_carta}">${p.en_carta ? "Sacar de carta" : "Meter en carta"}</button>` : ""}</td>` : ""}</tr>`).join("")}
-    </tbody></table></div>`,
-    admin ? "HU-06/07/08. Nuevo -> P9; Editar -> P9; Baja -> P10. Solo el administrador modifica la carta."
-          : "El chef puede crear platos en el almacén; solo el administrador los mete en la carta."));
+    </tbody></table></div>`));
   $$("[data-carta]").forEach(b => b.onclick = async () => {
     const quitar = b.dataset.en === "true";
     try {
@@ -552,7 +538,7 @@ async function vPlato(args){
     p = (await api("GET", "/almacen/platos")).find(x => x.codigo === args[0]);
     if (!p) { S.flash = {t: "El plato no existe.", k: "err"}; return go("admin"); }
   }
-  pinta(pantalla("P9", nuevo ? "Alta de plato o bebida" : "Modificación de plato o bebida", `
+  pinta(pantalla(nuevo ? "Alta de plato o bebida" : "Modificación de plato o bebida", `
     <form id="f" novalidate>
       <div class="campos">
         <div><label for="cod">Código / ID</label><input id="cod" value="${nuevo ? "" : esc(p.codigo)}" placeholder="(automático)" disabled></div>
@@ -567,8 +553,7 @@ async function vPlato(args){
               ${["Activo", "Retirado"].map(e => `<option ${e === p.estado ? "selected" : ""}>${e}</option>`).join("")}</select></div>`}
       </div>
       <div class="acciones"><button class="prim" type="submit">Guardar</button><a class="btn" href="#/admin">Cancelar</a></div>
-    </form>`,
-    "HU-06/07. Errores: precio no positivo / nombre duplicado en la categoría."));
+    </form>`));
   $("#f").onsubmit = async e => {
     e.preventDefault();
     const d = Object.fromEntries(new FormData(e.target));
@@ -584,11 +569,10 @@ async function vPlato(args){
 async function vBaja(args){
   const p = (await api("GET", "/almacen/platos")).find(x => x.codigo === args[0]);
   if (!p) { S.flash = {t: "El plato no existe.", k: "err"}; return go("admin"); }
-  pinta(pantalla("P10", "Confirmar baja de plato", `
+  pinta(pantalla("Confirmar baja de plato", `
     <div class="caja" style="max-width:520px"><h3>¿Seguro que quieres dar de baja «${esc(p.nombre)}» (${esc(p.codigo)})?</h3>
       <p>Dejará de estar disponible para pedidos y saldrá de la carta (se conserva en el histórico).</p>
-      <div class="acciones"><button class="prim" id="ok" type="button">Confirmar baja</button><a class="btn" href="#/admin">Cancelar</a></div></div>`,
-    "HU-08. Tras confirmar, vuelve a P8 con estado Retirado.", false));
+      <div class="acciones"><button class="prim" id="ok" type="button">Confirmar baja</button><a class="btn" href="#/admin">Cancelar</a></div></div>`, false));
   $("#ok").onclick = async () => {
     try { await api("DELETE", `/almacen/platos/${encodeURIComponent(p.codigo)}?confirmar=true`);
           S.flash = {t: `${p.nombre} dado de baja.`, k: "ok"}; go("admin"); }
@@ -614,7 +598,7 @@ async function vChef(){
       <select data-k="categoria" aria-label="Categoría">${cats.map(c => `<option value="${c}">${NOMBRE_CAT[c]}</option>`).join("")}</select>
       <input data-k="precio" placeholder="Precio (opcional)" inputmode="decimal" aria-label="Precio">
     </div></div>`;
-  pinta(pantalla("P11", "Configurar menú diario (Chef)", `
+  pinta(pantalla("Configurar menú diario (Chef)", `
     <div class="fila"><div><label for="fecha">Fecha</label><input type="date" id="fecha" min="${hoy()}" value="${S.menuFecha || hoy()}"></div>
       <div><label for="bebida">Bebida incluida (opcional)</label><input id="bebida" placeholder="Bebida incluida"></div>
       <b>Precio fijo: 15,00 €</b></div>
@@ -624,8 +608,7 @@ async function vChef(){
     </div>
     <p class="suave">Cada plato sale del almacén (esté o no en la carta) o se crea nuevo; los nuevos quedan en el almacén para reutilizarlos.</p>
     <div class="acciones"><button class="prim" id="pub" type="button">Publicar menú</button>
-      <button id="ret" type="button">Retirar menú de esa fecha</button></div>`,
-    "HU-09. Solo se publica con 3 entrantes + 3 principales + 2 postres."));
+      <button id="ret" type="button">Retirar menú de esa fecha</button></div>`));
   $$(".fila-plato > select").forEach(s => s.onchange = () => { s.nextElementSibling.hidden = s.value !== NUEVO; });
   $("#pub").onclick = async () => {
     const body = {fecha: $("#fecha").value, bebida: $("#bebida").value.trim() || undefined};
@@ -651,10 +634,168 @@ async function vChef(){
   };
 }
 
-/* ------------------------------------------------------------------ P16 / P17 (Ciclo 2) */
-function vCiclo2(id, titulo, hu){
-  pinta(pantalla(id, titulo, `<p class="msg warn">Pantalla del Ciclo 2 (${hu}): el backend todavía no la implementa.</p>
-    <div class="acciones"><a class="btn" href="#/${homeDe(rol())}">Volver</a></div>`, `${hu} (Ciclo 2).`));
+/* ------------------------------------------------------------------ Ciclo 2: modificar / cancelar pedido */
+function itemDeLinea(l, menus){
+  if (l.tipo === "plato") return {tipo: "plato", id: l.referencia};
+  if (l.tipo === "menu") {                       // el backend guarda los NOMBRES elegidos; hay que volver a los códigos
+    const m = menus[l.referencia];
+    if (!m || !m.disponible) return null;
+    const op = {};
+    for (const [slot, lista] of [["entrante", m.entrantes], ["principal", m.principales], ["postre", m.postres]]) {
+      const x = lista.find(y => y.nombre === l.opciones?.[slot]);
+      if (!x) return null;
+      op[slot] = x.codigo;
+    }
+    return {tipo: "menu", fecha: l.referencia, opciones: op};
+  }
+  return null;
+}
+
+async function cargaPedidoEditable(cod){
+  const p = (await api("GET", "/pedidos")).find(x => x.codigo === cod);
+  if (!p) { S.flash = {t: "El pedido no existe.", k: "err"}; go("pedidos"); return null; }
+  if (p.estado !== "Recibido") {
+    S.flash = {t: `Solo se pueden modificar o cancelar pedidos en estado «Recibido» (este está «${p.estado}»).`, k: "err"};
+    go("pedidos"); return null;
+  }
+  return p;
+}
+
+async function vModificar(args){
+  const cod = args[0];
+  if (!cod) return go("pedidos");
+  const [p, carta] = await Promise.all([cargaPedidoEditable(cod), api("GET", "/carta")]);
+  if (!p) return;
+  const fechas = [...new Set(p.lineas.filter(l => l.tipo === "menu").map(l => l.referencia))];
+  const menus = {};
+  await Promise.all(fechas.map(async f => { try { menus[f] = await api("GET", "/menu?fecha=" + encodeURIComponent(f)); } catch {} }));
+  const t0 = Date.now();
+  const limite = p.tiempo_restante_segundos;
+  const quedan = () => limite == null ? null : Math.max(0, limite - Math.floor((Date.now() - t0) / 1000));
+  const lineas = p.lineas.map(l => ({desc: l.descripcion, det: l.tipo === "menu" ? Object.values(l.opciones || {}).join(" / ") : "",
+                                     precio: Number(l.precio_unitario), cant: l.cantidad, item: itemDeLinea(l, menus)}));
+  const platos = Object.values(carta.carta).flat();
+  let dir = p.direccion || S.user?.direccion || "";
+  const total = () => lineas.reduce((t, l) => t + l.precio * l.cant, 0);
+  const irrecuperable = lineas.some(l => !l.item);
+
+  pinta(pantalla(`Modificar pedido ${esc(cod)}`, `
+    <p>Tiempo restante para modificar: <b id="rest">${quedan() == null ? "-" : mmss(quedan())}</b></p>
+    <div id="editor"></div>`));
+
+  const pintar = () => {
+    $("#editor").innerHTML = `
+      <div class="fila"><div><label for="dir">Dirección de entrega</label><input id="dir" size="40" value="${esc(dir)}"></div></div>
+      <div class="tabla-wrap"><table><thead><tr><th>Producto</th><th class="num">P. unit.</th><th>Cantidad</th><th class="num">Subtotal</th><th>Quitar</th></tr></thead><tbody>
+        ${lineas.map((l, i) => `<tr><td>${esc(l.desc)}${l.det ? `<br><small>${esc(l.det)}</small>` : ""}</td><td class="num">${eur(l.precio)}</td>
+          <td><input type="number" min="1" value="${l.cant}" data-i="${i}" style="width:70px" aria-label="Cantidad"></td>
+          <td class="num">${eur(l.precio * l.cant)}</td>
+          <td><button type="button" data-q="${i}" aria-label="Quitar">x</button></td></tr>`).join("")}
+      </tbody></table></div>
+      <p class="total" style="text-align:right">TOTAL: ${eur(total())}</p>
+      <div class="caja"><h3>Añadir un plato de la carta</h3><div class="fila">
+        <div><label for="nuevo">Plato</label><select id="nuevo">
+          ${platos.map(x => `<option value="${esc(x.codigo)}">${esc(x.nombre)} (${eur(x.precio)})</option>`).join("")}</select></div>
+        <div><label for="ncant">Cantidad</label><input id="ncant" type="number" min="1" value="1" style="width:80px"></div>
+        <button type="button" id="anadir">Añadir</button></div></div>
+      <div class="acciones"><button class="prim" id="guardar" type="button">Guardar cambios</button>
+        <a class="btn" href="#/pedidos">Volver sin cambios</a>
+        <a class="btn" href="#/cancelar/${esc(cod)}">Cancelar pedido…</a></div>`;
+    $("#dir").oninput = e => { dir = e.target.value; };
+    $$("input[data-i]").forEach(inp => inp.onchange = () => {
+      lineas[+inp.dataset.i].cant = Math.max(1, parseInt(inp.value) || 1); pintar();
+    });
+    $$("button[data-q]").forEach(b => b.onclick = () => { lineas.splice(+b.dataset.q, 1); pintar(); });
+    $("#anadir").onclick = () => {
+      const x = platos.find(y => y.codigo === $("#nuevo").value); if (!x) return;
+      const n = Math.max(1, parseInt($("#ncant").value) || 1);
+      const l = lineas.find(y => y.item?.tipo === "plato" && y.item.id === x.codigo);
+      if (l) l.cant += n; else lineas.push({desc: x.nombre, precio: Number(x.precio), cant: n, item: {tipo: "plato", id: x.codigo}});
+      pintar();
+    };
+    $("#guardar").onclick = async () => {
+      if (irrecuperable) return msg("No se pueden reenviar algunas líneas del pedido; cancélelo y créelo de nuevo.", "err");
+      if (!lineas.length) return msg("El pedido no puede quedar vacío. Si desea anularlo, use «Cancelar pedido».", "err");
+      $("#guardar").disabled = true;
+      try {
+        const r = await api("PUT", "/pedidos/" + encodeURIComponent(cod),
+          {items: lineas.map(l => ({...l.item, cantidad: l.cant})), direccion: dir});
+        S.flash = {t: `Pedido ${cod} modificado.` + (r && r.total != null ? ` Nuevo total: ${eur(r.total)}.` : ""), k: "ok"};
+        go("pedidos");
+      } catch (e) { msg(e.message, "err"); $("#guardar").disabled = false; }
+    };
+  };
+  pintar();
+  if (irrecuperable) msg("Algún producto del pedido ya no está disponible (por ejemplo, el menú del día fue retirado o cambiado), así que no se puede editar. Puede cancelarlo y hacer uno nuevo.", "err");
+  if (limite != null) S.timers.push(setInterval(() => {
+    const q = quedan(); $("#rest").textContent = mmss(q);
+    if (q === 0) { $("#guardar") && ($("#guardar").disabled = true); msg("Han pasado los 10 minutos: el pedido ya no se puede modificar.", "err"); }
+  }, 1000));
+}
+
+async function vCancelar(args){
+  const cod = args[0];
+  if (!cod) return go("pedidos");
+  const p = await cargaPedidoEditable(cod);
+  if (!p) return;
+  pinta(pantalla("Cancelar pedido", `
+    <div class="caja" style="max-width:560px"><h3>¿Seguro que quieres cancelar el pedido ${esc(p.codigo)}?</h3>
+      <p>${p.lineas.map(l => esc(`${l.descripcion} x${l.cantidad}`)).join(", ")} · <b>${eur(p.total)}</b></p>
+      <p>El pedido quedará cancelado y no se preparará. Esta acción no se puede deshacer.</p>
+      <div class="acciones"><button class="prim" id="ok" type="button">Confirmar cancelación</button>
+        <a class="btn" href="#/pedidos">Volver</a></div></div>`, false));
+  $("#ok").onclick = async () => {
+    $("#ok").disabled = true;
+    try { await api("DELETE", "/pedidos/" + encodeURIComponent(cod));
+          S.flash = {t: `Pedido ${cod} cancelado.`, k: "ok"}; go("pedidos"); }
+    catch (e) { msg(e.message, "err"); $("#ok").disabled = false; }
+  };
+}
+
+/* ------------------------------------------------------------------ Ciclo 2: informe de facturación diaria */
+const etiqueta = k => String(k).replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+const esDinero = k => /total|importe|precio|subtotal|factur|ingres/i.test(k) && !/pedidos|num|cant|n[uú]mero/i.test(k);
+function fmt(k, v){
+  if (v == null) return "-";
+  if (typeof v === "number") return esDinero(k) ? eur(v) : v.toLocaleString("es-ES");
+  if (typeof v === "boolean") return v ? "Sí" : "No";
+  if (Array.isArray(v)) return v.map(x => typeof x === "object" && x ? (x.descripcion ?? x.nombre ?? JSON.stringify(x)) : x).join(", ");
+  if (typeof v === "object") return Object.entries(v).map(([a, b]) => `${etiqueta(a)}: ${fmt(a, b)}`).join(" · ");
+  if (/^\d{4}-\d{2}-\d{2}T/.test(v)) return fechaCorta(v);
+  return v;
+}
+function tablaDe(filas){
+  const cols = [...new Set(filas.flatMap(f => Object.keys(f)))];
+  return `<div class="tabla-wrap"><table><thead><tr>${cols.map(c => `<th${esDinero(c) ? ' class="num"' : ""}>${esc(etiqueta(c))}</th>`).join("")}</tr></thead><tbody>
+    ${filas.map(f => `<tr>${cols.map(c => `<td${esDinero(c) ? ' class="num"' : ""}>${esc(fmt(c, f[c]))}</td>`).join("")}</tr>`).join("")}
+  </tbody></table></div>`;
+}
+function informeHtml(d){
+  const caja = (t, v) => `<div class="caja"><small>${t}</small><div class="total">${esc(v)}</div></div>`;
+  return `<div class="cols">
+      ${caja("Total facturado", eur(d.total_facturado))}${caja("Pedidos entregados", d.pedidos_entregados)}
+      ${caja("Ticket medio", eur(d.ticket_medio))}${caja("Pedidos cancelados", `${d.pedidos_cancelados} (${eur(d.importe_cancelado)})`)}</div>
+    <h3>Detalle por producto</h3>
+    ${d.detalle.length ? tablaDe(d.detalle.map(x => ({Producto: x.descripcion, Unidades: x.unidades, Importe: x.importe})))
+                       : `<p class="suave">No hay pedidos entregados en esta fecha.</p>`}
+    <h3>Pedidos entregados</h3>
+    ${d.pedidos.length ? tablaDe(d.pedidos.map(x => ({"Código": x.codigo, "Hora de entrega": x.hora_entrega.slice(11, 16), Cliente: x.cliente, Total: x.total})))
+                       : `<p class="suave">Ninguno.</p>`}
+    <p class="suave">Se factura el día de la entrega; los pedidos cancelados no se facturan.</p>`;
+}
+
+function vFacturacion(){
+  pinta(pantalla("Facturación diaria (Administrador)", `
+    <div class="fila"><div><label for="fecha">Fecha</label><input type="date" id="fecha" value="${S.factFecha || hoy()}"></div>
+      <button class="prim" id="ok" type="button">Consultar</button></div>
+    <div id="informe"></div>`));
+  const cargar = async () => {
+    const fecha = $("#fecha").value; S.factFecha = fecha; msg("");
+    try { $("#informe").innerHTML = informeHtml(await api("GET", "/admin/facturacion?fecha=" + encodeURIComponent(fecha))); }
+    catch (e) { $("#informe").innerHTML = ""; msg(e.message, "err"); }
+  };
+  $("#ok").onclick = cargar;
+  cargar();
 }
 
 /* ------------------------------------------------------------------ arranque */

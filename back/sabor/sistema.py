@@ -1,6 +1,7 @@
 from .almacen import Almacen
 from .auditoria import Auditoria
 from .carta import ServicioCarta
+from .informes import ServicioInformes
 from .menu import ServicioMenu
 from .pedidos import ServicioPedidos
 from .usuarios import ServicioUsuarios
@@ -18,3 +19,4 @@ class Sistema:
         self.carta = ServicioCarta(self.almacen, self.auditoria)
         self.menu = ServicioMenu(self.almacen, self.carta, self.reloj, self.auditoria)
         self.pedidos = ServicioPedidos(self.almacen, self.reloj, self.auditoria)
+        self.informes = ServicioInformes(self.almacen, self.reloj)
